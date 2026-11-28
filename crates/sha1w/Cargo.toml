@@ -12,10 +12,10 @@ readme = "README.md"
 
 [features]
 default = ["sha1-crypto-hash"]
-sha1-crypto-hash = ["crypto-hash"]
+sha1-crypto-hash = ["openssl"]
 sha1-ring = ["aws-lc-rs"]
 
 [dependencies]
 assert_cfg.workspace = true
-crypto-hash = { workspace = true, optional = true }
+openssl = { workspace = true, optional = true }
 aws-lc-rs = { workspace = true, optional = true }

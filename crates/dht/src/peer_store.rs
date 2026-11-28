@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, net::SocketAddr, str::FromStr, sync::atomic::AtomicU32};
 
 use bencode::ByteBufOwned;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use librqbit_core::{compact_ip::CompactSocketAddr, hash_id::Id20};
 use parking_lot::RwLock;
 use rand::Rng;
@@ -24,7 +24,7 @@ struct StoredToken {
 #[derive(Serialize, Deserialize)]
 struct StoredPeer {
     addr: SocketAddr,
-    time: DateTime<Utc>,
+    time: Timestamp,
 }
 
 pub struct PeerStore {
@@ -155,7 +155,7 @@ impl PeerStore {
         match peers_entry {
             Entry::Occupied(mut occ) => {
                 if let Some(s) = occ.get_mut().iter_mut().find(|s| s.addr == addr) {
-                    s.time = Utc::now();
+                    s.time = Timestamp::now();
                     return true;
                 }
                 if peers_len >= self.max_remembered_peers {
@@ -164,7 +164,7 @@ impl PeerStore {
                 }
                 occ.get_mut().push(StoredPeer {
                     addr,
-                    time: Utc::now(),
+                    time: Timestamp::now(),
                 });
             }
             Entry::Vacant(vac) => {
@@ -174,7 +174,7 @@ impl PeerStore {
                 }
                 vac.insert(vec![StoredPeer {
                     addr,
-                    time: Utc::now(),
+                    time: Timestamp::now(),
                 }]);
             }
         }
@@ -204,5 +204,25 @@ impl PeerStore {
     #[allow(dead_code)]
     pub fn garbage_collect_peers(&self) {
         todo!()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StoredPeer;
+
+    // Peer timestamps used to be chrono::DateTime<Utc>. Make sure state
+    // persisted in chrono's RFC 3339 format can still be read.
+    #[test]
+    fn test_stored_peer_reads_chrono_format() {
+        for time in [
+            "2026-11-28T17:40:12.123456789Z",
+            "2026-11-28T17:40:12Z",
+            "2026-11-28T17:40:12.5+00:00",
+        ] {
+            let json = format!(r#"{{"addr":"127.0.0.1:6881","time":"{time}"}}"#);
+            let peer: StoredPeer = serde_json::from_str(&json).expect(time);
+            assert_eq!(peer.time.as_second(), 1_795_887_612);
+        }
     }
 }

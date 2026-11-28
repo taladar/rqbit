@@ -30,57 +30,50 @@ assert_cfg::exactly_one! {
     feature = "sha1-ring",
 }
 
+// The "sha1-crypto-hash" feature used to go through the crypto-hash crate,
+// which is unmaintained (RUSTSEC-2025-0060). It was a thin wrapper around
+// OpenSSL, so use OpenSSL directly.
 #[cfg(feature = "sha1-crypto-hash")]
 mod crypto_hash_impl {
     use super::{ISha1, ISha256};
 
     pub struct Sha1CryptoHash {
-        inner: crypto_hash::Hasher,
+        inner: openssl::sha::Sha1,
     }
 
     impl ISha1 for Sha1CryptoHash {
         fn new() -> Self {
             Self {
-                inner: crypto_hash::Hasher::new(crypto_hash::Algorithm::SHA1),
+                inner: openssl::sha::Sha1::new(),
             }
         }
 
         fn update(&mut self, buf: &[u8]) {
-            use std::io::Write;
-            self.inner.write_all(buf).unwrap();
+            self.inner.update(buf);
         }
 
-        fn finish(mut self) -> [u8; 20] {
-            let result = self.inner.finish();
-            debug_assert_eq!(result.len(), 20);
-            let mut result_arr = [0u8; 20];
-            result_arr.copy_from_slice(&result);
-            result_arr
+        fn finish(self) -> [u8; 20] {
+            self.inner.finish()
         }
     }
 
     pub struct Sha256CryptoHash {
-        inner: crypto_hash::Hasher,
+        inner: openssl::sha::Sha256,
     }
 
     impl ISha256 for Sha256CryptoHash {
         fn new() -> Self {
             Self {
-                inner: crypto_hash::Hasher::new(crypto_hash::Algorithm::SHA256),
+                inner: openssl::sha::Sha256::new(),
             }
         }
 
         fn update(&mut self, buf: &[u8]) {
-            use std::io::Write;
-            self.inner.write_all(buf).unwrap();
+            self.inner.update(buf);
         }
 
-        fn finish(mut self) -> [u8; 32] {
-            let result = self.inner.finish();
-            debug_assert_eq!(result.len(), 32);
-            let mut result_arr = [0u8; 32];
-            result_arr.copy_from_slice(&result);
-            result_arr
+        fn finish(self) -> [u8; 32] {
+            self.inner.finish()
         }
     }
 }
